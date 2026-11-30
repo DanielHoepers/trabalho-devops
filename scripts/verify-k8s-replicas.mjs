@@ -1,10 +1,14 @@
 // Integration check for replicated deployments: ordering, stock concurrency and authorization.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+
+const gatewayFetch = process.env.GATEWAY_HOST
+  ? (await import('./fetch-ingress.mjs')).fetchIngress
+  : fetch;
 const base = (process.env.GATEWAY_URL ?? 'http://localhost:8080').replace(/\/$/, '');
-const headers = { 'Content-Type': 'application/json', ...(process.env.GATEWAY_HOST ? { Host: process.env.GATEWAY_HOST } : {}) };
+const headers = { 'Content-Type': 'application/json' };
 async function api(method, path, body, token) {
-  const response = await fetch(base + path, { method, headers: { ...headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15000) });
+  const response = await gatewayFetch(base + path, { method, headers: { ...headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15000) });
   const text = await response.text();
   let value; try { value = JSON.parse(text); } catch { value = text; }
   return { status: response.status, body: value };
